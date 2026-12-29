@@ -1,171 +1,104 @@
 # syshud
 
-A minimal macOS system monitor. Live CPU, GPU, and RAM usage shown in exactly
-one place at a time — your choice:
+A small system monitor for the Mac. It shows how busy the CPU, the GPU and the memory are, updated every second.
 
-- **Menu bar mode** (default): compact `12 8 61` in the menu bar, with a
-  dropdown for details and controls.
-- **Overlay mode**: a line of click-through text at the top-right of your
-  screen — `CPU 23%   GPU 8%   RAM 61%` — either in front of all windows or
-  behind them. In overlay mode there is **no menu bar item at all**, so your
-  menu bar space is freed.
+You see the numbers in one place at a time:
 
-Updates every second using the same kernel counters Activity Monitor reads.
-No Dock icon. Builds with the free Apple Command Line Tools — no Xcode, no
-paid Apple Developer account.
+- in the menu bar, as `12 8 61` (CPU, GPU and RAM in percent), with a menu for details. This is the default.
+- on the desktop, as a line of text at the top right: `CPU 23%   GPU 8%   RAM 61%`. The text lies in front of all windows or
+  behind them, and clicks go through it. syshud then takes no space in the menu bar.
+
+It has no Dock icon. The whole app is one Swift file of about 430 lines, and it builds with Apple's free Command Line Tools.
 
 ## Install
 
-With Homebrew:
+You need macOS 12 or newer, on Apple silicon or Intel. With Homebrew:
 
 ```bash
 brew install deltabydelta/tap/syshud
-brew services start syshud       # optional: auto-start at login (menu bar mode)
+brew services start syshud       # optional: start at login, in the menu bar
 ```
 
-The formula compiles from source on your machine in about 30 seconds — no
-Gatekeeper warnings, since locally built binaries are never quarantined.
+Homebrew compiles syshud on your Mac in about 30 seconds. macOS shows no security warning, because the app was built there.
 
-Requirements:
-
-- Homebrew (which already ships the Command Line Tools the build needs).
-- macOS 12 or newer.
-- Apple Silicon or Intel. On Intel, the GPU metric depends on what the
-  graphics driver exposes — if `Device Utilization %` is unavailable, GPU
-  shows `–` and CPU/RAM keep working.
-
-To remove: `brew services stop syshud && brew uninstall syshud`.
-
-Or from source:
+From the source:
 
 ```bash
 git clone https://github.com/deltabydelta/syshud
 cd syshud && ./build.sh
-./autostart.sh install           # optional: auto-start at login
+./autostart.sh install           # optional: start at login
 ```
 
-## Current setup on this Mac (as of 2026-07-06)
+To remove it: `brew services stop syshud && brew uninstall syshud`.
 
-- syshud is installed as a login item in **menubar mode** via the LaunchAgent
-  `~/Library/LaunchAgents/local.syshud.plist` (managed by `./autostart.sh`
-  from `~/monitoring`). It shows in **System Settings → General → Login
-  Items & Extensions**.
-- Cheat sheet (from `~/monitoring`):
-
-```bash
-./syshud set front       # live-switch: overlay above windows (menu bar item disappears)
-./syshud set back        # live-switch: overlay behind windows
-./syshud set menubar     # live-switch: back to the menu bar numbers
-./syshud toggle          # flip front <-> back while in overlay mode
-./autostart.sh status    # is auto-start installed? is syshud running?
-./autostart.sh install front   # change the at-login mode
-./autostart.sh uninstall # permanent off: stop + remove login item
-pkill syshud             # stop until next login
-```
-
-## The three modes
+## Switch the mode
 
 | Mode | Menu bar | Desktop |
 |------|----------|---------|
-| `menubar` (default) | live `12 8 61` + dropdown menu | nothing |
-| `front` | nothing | stats text above every window, follows all Spaces |
-| `back` | nothing | stats text behind windows, above the wallpaper |
+| `menubar` | the numbers and a menu | nothing |
+| `front` | nothing | text in front of every window, on all Spaces |
+| `back` | nothing | text behind the windows, on the wallpaper |
 
-The overlay is fully click-through and not selectable in both overlay modes.
-
-## Switching modes (no restart needed)
-
-- **In menu bar mode**: click the numbers → *Show Overlay (Front)* or
-  *Show Overlay (Back)*.
-- **From the terminal** (the only way back from overlay modes, since the menu
-  bar item is gone): `syshud set menubar|front|back`, or `syshud toggle` to
-  flip front/back.
-- Running `syshud front` (etc.) while an instance is already running does not
-  start a second copy — it forwards the mode to the running instance.
-
-## CLI reference
+In the menu bar, click the numbers and choose "Show Overlay (Front)" or "Show Overlay (Back)". From the two desktop modes, the
+terminal is the only way back, because there is no menu to click:
 
 ```
-syshud                   start in menu bar mode (or forward if running)
-syshud menubar|front|back  start in that mode (or forward if running)
-syshud set <mode>        live-switch the running instance
-syshud toggle            flip front <-> back (overlay modes only)
-syshud --sample          print one stats line and exit
+syshud                     start in the menu bar
+syshud menubar|front|back  start in that mode
+syshud set <mode>          switch the syshud that is running
+syshud toggle              change between front and back
+syshud --sample            print the numbers once and exit
 ```
+
+If syshud is already running, starting it again only switches its mode.
 
 ## Start at login
 
-- **Homebrew installs**: `brew services start syshud` / `brew services stop syshud`.
-- **Source checkouts**: `./autostart.sh install [menubar|back|front]`,
-  `./autostart.sh uninstall`, `./autostart.sh status`. Installs a per-user
-  LaunchAgent — no admin rights.
-- Use one mechanism, not both, or two copies will race at login.
-- `pkill syshud` stops it until next login; `uninstall` (or
-  `brew services stop`) is the permanent off switch.
+With Homebrew, use `brew services start syshud` and `brew services stop syshud`. With a copy of the source, use
+`./autostart.sh install [menubar|front|back]`, `./autostart.sh uninstall` and `./autostart.sh status`. Neither needs admin
+rights. Use only one of the two, or two copies will start at login.
 
-## Project layout
+`pkill syshud` stops it until the next login.
 
-| Path | What it is |
-|------|------------|
-| `syshud.swift` | The entire app — one file, ~450 lines |
-| `build.sh` | Compiles it: `swiftc -O -o syshud syshud.swift` |
-| `autostart.sh` | Installs/removes the login LaunchAgent (source installs) |
-| `docs/superpowers/specs/` | Design documents (why things are the way they are) |
-| `docs/superpowers/plans/` | Implementation plans with verification steps |
-| github.com/deltabydelta/homebrew-tap | **Separate repo**: `Formula/syshud.rb`, what `brew install deltabydelta/tap/syshud` reads |
+## What the numbers mean
 
-## How it works inside (one paragraph)
+- CPU is the busy share of all cores over the last second (`host_processor_info`).
+- RAM is "Memory Used" from Activity Monitor: app memory, wired and compressed, as a share of the physical memory
+  (`host_statistics64`).
+- GPU is `Device Utilization %` from the graphics driver. Some Intel graphics drivers do not report it.
 
-`StatsSampler` reads the kernel counters. An `AppCoordinator` owns a 1-second
-timer and the current mode; it feeds each sample to either a
-`StatusItemController` (the `NSStatusItem` in the menu bar) or an
-`OverlayController` (a borderless, click-through `NSWindow`) — never both.
-`syshud set <mode>` works from another process via a macOS distributed
-notification named `local.syshud.command`; a freshly launched `syshud` that
-detects a running instance forwards its mode the same way instead of starting
-a duplicate. Two hard-won gotchas: UI must be created in
-`applicationDidFinishLaunching` (a status item made before `app.run()`
-silently never appears), and on macOS 26 status-item windows are hosted by
-Control Center's process, so you can't find them in the window list by owner
-name.
+If a number cannot be read, syshud shows a dash and keeps running.
 
-## Making changes and releasing a new version
+## Problems
+
+- You see no numbers in the menu bar: it may be full, and Macs with a notch hide what does not fit. Try `syshud set front`.
+- You see no text in `back` mode: a window covers that corner.
+- The menu bar numbers are gone: `syshud set menubar` brings them back.
+- The build fails after a macOS update: run `xcode-select --install`, then `./build.sh`.
+
+## For maintainers
+
+`StatsSampler` reads the numbers. `AppCoordinator` holds the timer and the mode, and passes each sample to
+`StatusItemController` (menu bar) or `OverlayController` (desktop). `syshud set` reaches the running app through a distributed
+notification named `local.syshud.command`.
+
+Two things that took time to find:
+
+- Create the menu bar item in `applicationDidFinishLaunching`. If it is made before `app.run()`, it never appears, and there is
+  no error.
+- On macOS 26, menu bar items belong to Control Center, so you cannot find them in the window list under the name of the app.
+
+To release a version:
 
 ```bash
-# 1. develop
-vim syshud.swift && ./build.sh && ./syshud --sample   # quick correctness check
-pkill syshud && ./syshud &                            # try it live
-
-# 2. release (from this repo)
+./build.sh && ./syshud --sample
 git tag v1.0.1 && git push origin main v1.0.1
-
-# 3. update the formula (in the homebrew-tap repo)
 curl -sL https://github.com/deltabydelta/syshud/archive/refs/tags/v1.0.1.tar.gz | shasum -a 256
-#   edit Formula/syshud.rb: bump the url version and paste the new sha256
-git commit -am "syshud 1.0.1" && git push
-
-# 4. any machine updates with
-brew update && brew upgrade syshud
 ```
 
-## How the numbers are computed
+Then put the new `url` and `sha256` into `Formula/syshud.rb` in
+[homebrew-tap](https://github.com/deltabydelta/homebrew-tap). Everyone else updates with `brew update && brew upgrade syshud`.
 
-- **CPU** — busy ÷ total tick deltas across all cores
-  (`host_processor_info`), sampled over the refresh interval.
-- **RAM** — Activity Monitor's "Memory Used": app memory + wired +
-  compressed (`host_statistics64`), as % of physical RAM.
-- **GPU** — `Device Utilization %` from the graphics driver's
-  `PerformanceStatistics` in the IORegistry (Apple Silicon `AGXAccelerator`).
+## Licence
 
-A metric that can't be read shows `–`; the app keeps running.
-
-## Troubleshooting
-
-- **I don't see the numbers in the menu bar** — your menu bar may be full
-  (notch Macs hide overflow items). Switch to overlay mode:
-  `syshud set front`.
-- **I don't see the overlay text (back mode)** — a window is covering that
-  corner; back mode draws behind windows by design.
-- **Menu bar item gone and I forgot the command** — `syshud set menubar`.
-- **After a macOS update the build fails** — `xcode-select --install`, then
-  `./build.sh`.
+[MIT](LICENSE)
